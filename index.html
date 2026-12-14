@@ -156,6 +156,30 @@
             background-color: white;
         }
 
+        .filter-combo {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 180px;
+        }
+
+        .filter-input {
+            padding: 10px 14px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 14px;
+            font-family: inherit;
+            background: #f7fafc;
+            transition: all 0.2s;
+        }
+
+        .filter-input:focus {
+            outline: none;
+            border-color: #4299e1;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(66,153,225,0.2);
+        }
+
         .search-btn {
             padding: 14px 32px;
             background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
@@ -678,12 +702,32 @@
                         autocomplete="off"
                     >
                 </div>
-                <select id="activityFilter" class="filter-select">
-                    <option value="">Все активности</option>
-                </select>
-                <select id="plantFilter" class="filter-select">
-                    <option value="">Все растения</option>
-                </select>
+
+                <div class="filter-combo">
+                    <input
+                        type="text"
+                        id="activitySearch"
+                        class="filter-input"
+                        placeholder="Поиск активности..."
+                        autocomplete="off"
+                    >
+                    <select id="activityFilter" class="filter-select">
+                        <option value="">Все активности</option>
+                    </select>
+                </div>
+                <div class="filter-combo">
+                    <input
+                        type="text"
+                        id="plantSearch"
+                        class="filter-input"
+                        placeholder="Поиск растения..."
+                        autocomplete="off"
+                    >
+                    <select id="plantFilter" class="filter-select">
+                        <option value="">Все растения</option>
+                    </select>
+                </div>
+
                 <button class="search-btn" id="searchBtn">
                     <i class="fas fa-search"></i> Найти
                 </button>
@@ -734,6 +778,8 @@
 
     // Объявляем переменную ЗАРАНЕЕ (глобально)
     let allData = [];
+    let allActivitiesList = [];
+    let allPlantsList = [];
     let filteredData = [];
     let currentPage = 1;
     const itemsPerPage = 12;
@@ -871,30 +917,33 @@
             }
         });
 
+        // Сохраняем полные списки (для фильтрации при вводе)
+        allPlantsList = [...plants].sort();
+        allActivitiesList = [...activities].sort();
+
         // Растения
         plantFilter.innerHTML = '<option value="">Все растения</option>';
-        [...plants].sort().forEach(p => {
+        allPlantsList.forEach(p => {
             plantFilter.innerHTML += `<option value="${p}">${p}</option>`;
         });
 
         // Активности
         activityFilter.innerHTML = '<option value="">Все активности</option>';
-        [...activities].sort().forEach(a => {
+        allActivitiesList.forEach(a => {
             activityFilter.innerHTML += `<option value="${a}">${a}</option>`;
         });
 
         // Быстрые теги
         const tagContainer = document.getElementById('filterTags');
         tagContainer.innerHTML = '';
-        const topActivities = [...activities].slice(0, 5);
+        const topActivities = allActivitiesList.slice(0, 5);
         topActivities.forEach(act => {
             const tag = document.createElement('span');
             tag.className = 'filter-tag';
             tag.textContent = act;
-            tag.dataset.type = 'activity';
-            tag.dataset.value = act;
             tag.addEventListener('click', function() {
-                activityFilter.value = this.dataset.value;
+                activityFilter.value = act;
+                document.getElementById('activitySearch').value = '';
                 applyFilters();
             });
             tagContainer.appendChild(tag);
@@ -913,7 +962,13 @@
                 const name = (item.name || '').toLowerCase();
                 const iupac = (item.iupac || '').toLowerCase();
                 const inchi = (item.InChIKey || '').toLowerCase();
-                if (!name.includes(search) && !iupac.includes(search) && !inchi.includes(search)) {
+                const synonyms = (item.synonyms || '').toLowerCase();
+                if (
+                    !name.includes(search) &&
+                    !iupac.includes(search) &&
+                    !inchi.includes(search) &&
+                    !synonyms.includes(search)
+                ) {
                     return false;
                 }
             }
@@ -1086,7 +1141,7 @@ function renderResults() {
                     <div class="value smiles">${item.smiles}</div>
                 </div>
             ` : ''}
-        
+
             ${item.synonyms ? `
                 <div class="section-title"><i class="fas fa-tags"></i> Синонимы</div>
                 <div class="list-tags">
@@ -1107,44 +1162,38 @@ function renderResults() {
                     ${activities.map(a => `<span class="tag tag-activity">🔬 ${a}</span>`).join('')}
                 </div>
             ` : ''}
-        
+
             <div class="section-title"><i class="fas fa-flask"></i> Физико-химические свойства</div>
             <table style="width:100%;border-collapse:collapse;font-size:14px;">
                 <tr style="background:#f7fafc;">
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>Мол. масса (MW)</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.MolecularWeight ?? 'N/A'}</td>
-                </tr>
-                <tr>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>XLogP</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.XLogP ?? 'N/A'}</td>
                 </tr>
-                <tr style="background:#f7fafc;">
+                <tr>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>Доноры H-связей</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.HBondDonorCount ?? 'N/A'}</td>
-                </tr>
-                <tr>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>Акцепторы H-связей</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.HBondAcceptorCount ?? 'N/A'}</td>
                 </tr>
                 <tr style="background:#f7fafc;">
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>Вращаемые связи</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.RotatableBondCount ?? 'N/A'}</td>
-                </tr>
-                <tr>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>TPSA</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.TPSA ?? 'N/A'}</td>
                 </tr>
-                <tr style="background:#f7fafc;">
+                <tr>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>Тяжёлые атомы</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.HeavyAtomCount ?? 'N/A'}</td>
-                </tr>
-                <tr>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>Заряд</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.Charge ?? 'N/A'}</td>
                 </tr>
                 <tr style="background:#f7fafc;">
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;"><b>Сложность</b></td>
                     <td style="padding:8px 12px;border:1px solid #e2e8f0;">${item.Complexity ?? 'N/A'}</td>
+                    <td style="padding:8px 12px;border:1px solid #e2e8f0;"></td>
+                    <td style="padding:8px 12px;border:1px solid #e2e8f0;"></td>
                 </tr>
             </table>
 
@@ -1284,6 +1333,39 @@ function renderResults() {
     // ============================================================
 
     searchBtn.addEventListener('click', applyFilters);
+    document.getElementById('activitySearch').addEventListener('input', function() {
+        const q = this.value.toLowerCase().trim();
+        const filtered = q ? allActivitiesList.filter(a => a.toLowerCase().includes(q)) : allActivitiesList;
+
+        activityFilter.innerHTML = '<option value="">Все активности</option>';
+        filtered.forEach(a => {
+            activityFilter.innerHTML += `<option value="${a}">${a}</option>`;
+        });
+
+        // Если введённое значение точно совпадает — применяем
+        const exact = filtered.find(a => a.toLowerCase() === q);
+        if (exact) {
+            activityFilter.value = exact;
+            applyFilters();
+        }
+    });
+
+    // Поиск внутри списка растений
+    document.getElementById('plantSearch').addEventListener('input', function() {
+        const q = this.value.toLowerCase().trim();
+        const filtered = q ? allPlantsList.filter(p => p.toLowerCase().includes(q)) : allPlantsList;
+
+        plantFilter.innerHTML = '<option value="">Все растения</option>';
+        filtered.forEach(p => {
+            plantFilter.innerHTML += `<option value="${p}">${p}</option>`;
+        });
+
+        const exact = filtered.find(p => p.toLowerCase() === q);
+        if (exact) {
+            plantFilter.value = exact;
+            applyFilters();
+        }
+    });
     searchInput.addEventListener('keyup', function(e) {
         if (e.key === 'Enter') applyFilters();
     });
